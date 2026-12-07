@@ -259,7 +259,7 @@ function startMode(mode){const l=lesson();S.mode=mode;S.target=fill(mode==="base
 function open(i){S.i=Math.max(0,Math.min(LESSONS.length-1,i));store.idx=S.i;save();const l=lesson();const st=STAGES[l.stage];
   $("eyebrow").textContent=`Query ${S.i+1} of ${LESSONS.length} · ${st.name}`;$("title").textContent=l.title;$("learn").textContent=l.learn;$("blurb").textContent=st.blurb;
   renderRail();startMode("base");}
-function focusTa(){ta.value=SENT;ta.focus({preventScroll:true});}
+function focusTa(){ta.value=SENT;seen="";ta.focus({preventScroll:true});}
 function press(ch){if(S.phase!=="typing"||S.pos>=S.target.length)return;
   const now=performance.now();if(S.last)S.active+=Math.min(now-S.last,3000);S.last=now;
   const want=S.target[S.pos];const s=S.spans[S.pos];
@@ -268,10 +268,18 @@ function press(ch){if(S.phase!=="typing"||S.pos>=S.target.length)return;
     paintCur();if(want==="\n"){const c=S.spans[S.pos];if(c&&c.closest(".ln"))c.closest(".ln").scrollIntoView({block:"nearest"});}
   }else{S.errors++;s.classList.add("err","miss");setTimeout(()=>s.classList.remove("err"),140);}
   updStats();}
-function takeInput(){const v=ta.value;ta.value=SENT;if(v.length<=SENT.length)return;
-  for(const ch of v.replace(SENT,"").replace(/\r/g,"").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/ /g," "))press(ch);}
-ta.addEventListener("input",e=>{if(e.isComposing||ta.isComposing)return;takeInput();});
-ta.addEventListener("compositionend",()=>setTimeout(takeInput,0));
+// Phone keyboards with word suggestions hold letters in a "composition" until a word ends.
+// Read the box after every change and type only the newly added characters.
+let seen="";
+const norm=t=>t.split(SENT).join("").replace(/\r/g,"").replace(/[\u201c\u201d]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/\u00a0/g," ");
+function takeInput(reset){const v=norm(ta.value);
+  if(v.startsWith(seen)){const add=v.slice(seen.length);seen=v;for(const ch of add)press(ch);}
+  else seen=v; // keyboard rewrote the word (autocorrect or delete): skip the rewrite
+  if(reset){ta.value=SENT;seen="";}}
+let composing=false;
+ta.addEventListener("compositionstart",()=>{composing=true;});
+ta.addEventListener("input",e=>takeInput(!(e.isComposing||composing)));
+ta.addEventListener("compositionend",()=>{composing=false;setTimeout(()=>{if(!composing)takeInput(true);},0);});
 ta.addEventListener("focus",()=>{$("typer").classList.remove("blur");$("resume").hidden=true;});
 ta.addEventListener("blur",()=>{$("typer").classList.add("blur");$("resume").hidden=S.phase!=="typing";});
 $("typer").addEventListener("mousedown",e=>{if(S.phase==="typing"){e.preventDefault();focusTa();}});

@@ -1,6 +1,6 @@
 // Hunt Keys service worker: keeps the app working offline.
 // Bump VERSION whenever you change index.html so phones pick up the update.
-const VERSION = "hunt-keys-v2";
+const VERSION = "hunt-keys-v3";
 const APP_FILES = [
   "./",
   "./index.html",
